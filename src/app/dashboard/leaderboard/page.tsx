@@ -1,8 +1,10 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { RefreshCw } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CATEGORY_LABELS } from "@/types"
+import { useSubject } from "@/contexts/SubjectContext"
 import { PageHeader } from "@/components/dashboard/PageHeader"
 import { EmptyState } from "@/components/dashboard/EmptyState"
 
@@ -19,22 +21,36 @@ interface LeaderboardEntry {
 export default function LeaderboardPage() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [filter, setFilter] = useState<string>("all")
+  const { isExcellentBeta, excellentCourse } = useSubject()
 
   const fetchLeaderboard = useCallback(async () => {
     setLoading(true)
+    setErrorMessage(null)
     try {
       const params = new URLSearchParams()
-      if (filter !== "all") params.set("category", filter)
-      const res = await fetch(`/api/leaderboard?${params}`)
-      const data = await res.json()
-      setEntries(data.leaderboard || [])
+      if (!isExcellentBeta && filter !== "all") params.set("category", filter)
+      const query = params.toString()
+      const res = await fetch(query ? `/api/leaderboard?${query}` : "/api/leaderboard")
+      const data = (await res.json().catch(() => null)) as {
+        leaderboard?: LeaderboardEntry[]
+        error?: string
+      } | null
+      if (!res.ok) {
+        setEntries([])
+        setErrorMessage(data?.error || "Gagal memuat data leaderboard. Silakan coba lagi.")
+        return
+      }
+      setEntries(Array.isArray(data?.leaderboard) ? data.leaderboard : [])
     } catch (error) {
       console.error("Failed to fetch leaderboard:", error)
+      setEntries([])
+      setErrorMessage("Gagal terhubung ke server leaderboard. Silakan coba lagi.")
     } finally {
       setLoading(false)
     }
-  }, [filter])
+  }, [filter, isExcellentBeta])
 
   useEffect(() => {
     fetchLeaderboard()
@@ -48,29 +64,51 @@ export default function LeaderboardPage() {
     <div className="space-y-8 font-sans">
       {/* Page Header with Brutalist Category Filter */}
       <PageHeader
-        title="Leaderboard"
-        subtitle="Peringkat kadet berdasarkan rata-rata skor tryout dan akurasi analisis fisika nasional."
-        breadcrumb="~/bbn-edu/student/leaderboard/"
+        title={isExcellentBeta && excellentCourse ? `Leaderboard ${excellentCourse.title}` : "Leaderboard"}
+        subtitle={
+          isExcellentBeta
+            ? "Peringkat siswa berdasarkan rata-rata skor latihan soal dan tryout SAS pada kelas kamu."
+            : "Peringkat kadet berdasarkan rata-rata skor tryout dan akurasi analisis fisika nasional."
+        }
+        breadcrumb={isExcellentBeta ? "~/sas-fisika/leaderboard/" : "~/bbn-edu/student/leaderboard/"}
         action={
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold text-ink-muted uppercase hidden sm:inline">
-              FILTER:
-            </span>
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger className="w-[190px] sm:w-[210px] bg-surface-white border-2 border-[#171717] dark:border-[#3F3F46] rounded-none font-mono text-xs font-bold text-[#171717] dark:text-[#F5F4EE] technical-shadow-sm focus:ring-0 focus:border-[#171717] dark:focus:border-[#FDE047] h-10 px-3">
-                <SelectValue placeholder="SEMUA KATEGORI" />
-              </SelectTrigger>
-              <SelectContent className="bg-surface-white border-2 border-[#171717] dark:border-[#3F3F46] rounded-none shadow-none font-mono text-xs font-semibold text-[#171717] dark:text-[#F5F4EE]">
-                <SelectItem value="all" className="rounded-none cursor-pointer hover:bg-accent-canary focus:bg-accent-canary focus:text-[#171717]">
-                  [ALL] SEMUA KATEGORI
-                </SelectItem>
-                {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
-                  <SelectItem key={key} value={key} className="rounded-none cursor-pointer hover:bg-accent-canary focus:bg-accent-canary focus:text-[#171717]">
-                    [{key}] {label.toUpperCase()}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isExcellentBeta ? (
+              <span className="bg-accent-canary text-[#171717] border-2 border-[#171717] dark:border-[#FDE047] font-mono text-xs font-bold uppercase px-3 h-10 inline-flex items-center technical-shadow-sm">
+                {excellentCourse?.title || "SAS FISIKA"}
+              </span>
+            ) : (
+              <>
+                <span className="font-mono text-xs font-bold text-ink-muted uppercase hidden sm:inline">
+                  FILTER:
+                </span>
+                <Select value={filter} onValueChange={setFilter}>
+                  <SelectTrigger className="w-[190px] sm:w-[210px] bg-surface-white border-2 border-[#171717] dark:border-[#3F3F46] rounded-none font-mono text-xs font-bold text-[#171717] dark:text-[#F5F4EE] technical-shadow-sm focus:ring-0 focus:border-[#171717] dark:focus:border-[#FDE047] h-10 px-3">
+                    <SelectValue placeholder="SEMUA KATEGORI" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-surface-white border-2 border-[#171717] dark:border-[#3F3F46] rounded-none shadow-none font-mono text-xs font-semibold text-[#171717] dark:text-[#F5F4EE]">
+                    <SelectItem value="all" className="rounded-none cursor-pointer hover:bg-accent-canary focus:bg-accent-canary focus:text-[#171717]">
+                      [ALL] SEMUA KATEGORI
+                    </SelectItem>
+                    {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                      <SelectItem key={key} value={key} className="rounded-none cursor-pointer hover:bg-accent-canary focus:bg-accent-canary focus:text-[#171717]">
+                        [{key}] {label.toUpperCase()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={fetchLeaderboard}
+              disabled={loading}
+              aria-label="Muat ulang leaderboard"
+              className="h-10 px-3 bg-surface-white hover:bg-canvas-paper dark:hover:bg-[#22252E] border-2 border-[#171717] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#171717] dark:text-[#F5F4EE] technical-shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">REFRESH</span>
+            </button>
           </div>
         }
       />
@@ -81,12 +119,32 @@ export default function LeaderboardPage() {
             &gt; STATUS: COMPILING_LEADERBOARD_METRICS... // MENGHITUNG PERINGKAT
           </div>
         </div>
+      ) : errorMessage ? (
+        <div className="bg-surface-white border-2 border-[#171717] dark:border-[#3F3F46] technical-shadow p-8 text-center space-y-4">
+          <div className="font-mono text-xs font-bold uppercase text-alert-rust">
+            [ERROR // LEADERBOARD_FETCH_FAILED]
+          </div>
+          <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F4EE]">
+            {errorMessage}
+          </p>
+          <button
+            type="button"
+            onClick={fetchLeaderboard}
+            className="bg-accent-canary hover:bg-[#FDE047]/90 text-[#171717] border-2 border-[#171717] dark:border-[#FDE047] technical-shadow-sm font-mono text-xs font-black px-5 py-2.5 uppercase tracking-wider cursor-pointer"
+          >
+            Muat Ulang
+          </button>
+        </div>
       ) : entries.length === 0 ? (
         <EmptyState
           title="Belum Ada Data Peringkat"
-          description="Leaderboard akan terisi otomatis setelah peserta menyelesaikan tryout pada kategori ini. Mulai kerjakan tryout untuk mencatatkan skor!"
-          actionLabel="Kerjakan Tryout Sekarang"
-          actionHref="/dashboard/tryouts"
+          description={
+            isExcellentBeta
+              ? "Leaderboard kelas akan terisi otomatis setelah peserta menyelesaikan latihan soal atau tryout SAS pada kelas ini."
+              : "Leaderboard akan terisi otomatis setelah peserta menyelesaikan tryout pada kategori ini. Mulai kerjakan tryout untuk mencatatkan skor!"
+          }
+          actionLabel={isExcellentBeta ? "Kerjakan Latihan Sekarang" : "Kerjakan Tryout Sekarang"}
+          actionHref={isExcellentBeta ? "/dashboard/latihan" : "/dashboard/tryouts"}
         />
       ) : (
         <div className="space-y-8">
@@ -110,7 +168,7 @@ export default function LeaderboardPage() {
                     {Math.round(top2.averageScore)}%
                   </p>
                   <p className="font-mono text-[10px] text-ink-muted uppercase font-bold tracking-wider mt-1">
-                    {top2.totalTryouts} TRYOUT SELESAI
+                    {top2.totalTryouts} {isExcellentBeta ? "SESI SELESAI" : "TRYOUT SELESAI"}
                   </p>
                 </div>
               ) : (
@@ -138,7 +196,7 @@ export default function LeaderboardPage() {
                     {Math.round(top1.averageScore)}%
                   </p>
                   <p className="font-mono text-xs text-[#171717] uppercase font-black tracking-wider mt-1">
-                    {top1.totalTryouts} TRYOUT SELESAI
+                    {top1.totalTryouts} {isExcellentBeta ? "SESI SELESAI" : "TRYOUT SELESAI"}
                   </p>
                 </div>
               )}
@@ -160,7 +218,7 @@ export default function LeaderboardPage() {
                     {Math.round(top3.averageScore)}%
                   </p>
                   <p className="font-mono text-[10px] text-ink-muted uppercase font-bold tracking-wider mt-1">
-                    {top3.totalTryouts} TRYOUT SELESAI
+                    {top3.totalTryouts} {isExcellentBeta ? "SESI SELESAI" : "TRYOUT SELESAI"}
                   </p>
                 </div>
               ) : (
@@ -177,7 +235,7 @@ export default function LeaderboardPage() {
             <div className="grid grid-cols-12 px-4 py-3 bg-canvas-paper dark:bg-[#22252E] border-2 border-[#171717] dark:border-[#3F3F46] font-mono text-xs font-bold text-ink-muted uppercase tracking-wider items-center">
               <div className="col-span-2 sm:col-span-1">POS</div>
               <div className="col-span-6 sm:col-span-7">CADET_IDENTITY // NAME</div>
-              <div className="col-span-2 text-center sm:text-left">TRYOUTS</div>
+              <div className="col-span-2 text-center sm:text-left">{isExcellentBeta ? "SESI" : "TRYOUTS"}</div>
               <div className="col-span-2 text-right">AVG_SCORE</div>
             </div>
 

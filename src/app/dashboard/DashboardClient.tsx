@@ -247,6 +247,9 @@ export default function DashboardClient({
   const practiceAccuracy = stats?.latihanStats.avgScore ?? 0
   const leaderboardRank = stats?.leaderboardStats.rank
   const totalParticipants = stats?.leaderboardStats.totalParticipants ?? 0
+  const highestRankedScore = isExcellentBeta
+    ? Math.max(stats?.tryoutStats.highestScore ?? 0, stats?.latihanStats.highestScore ?? 0)
+    : stats?.tryoutStats.highestScore ?? 0
   const latestTryoutScore = stats?.tryoutStats.latestScore
   const nextMaterial = stats?.materialsStats.nextMaterial
   const recentActivity = stats?.recentActivity || []
@@ -437,20 +440,31 @@ export default function DashboardClient({
             </div>
             <div className="font-mono text-[11px] text-ink-muted mt-1">
               {leaderboardRank
-                ? `Skor Tertinggi: ${stats?.tryoutStats.highestScore ?? 0} PTS`
+                ? `Skor Tertinggi: ${highestRankedScore} PTS`
+                : isExcellentBeta
+                ? "Selesaikan latihan untuk peringkat"
                 : "Selesaikan tryout untuk peringkat"}
             </div>
           </div>
-          <div className="w-full bg-canvas-paper h-1.5 border border-[#171717] dark:border-[#3F3F46] mt-2">
-            <div
-              className="bg-accent-canary h-full"
-              style={{
-                width:
-                  leaderboardRank && totalParticipants > 0
-                    ? `${Math.max(10, Math.round(((totalParticipants - leaderboardRank + 1) / totalParticipants) * 100))}%`
-                    : "0%",
-              }}
-            />
+          <div className="space-y-2 mt-2">
+            <div className="w-full bg-canvas-paper h-1.5 border border-[#171717] dark:border-[#3F3F46]">
+              <div
+                className="bg-accent-canary h-full"
+                style={{
+                  width:
+                    leaderboardRank && totalParticipants > 0
+                      ? `${Math.max(10, Math.round(((totalParticipants - leaderboardRank + 1) / totalParticipants) * 100))}%`
+                      : "0%",
+                }}
+              />
+            </div>
+            <Link
+              href="/dashboard/leaderboard"
+              className="font-mono text-[10px] font-bold uppercase text-[#171717] dark:text-[#FDE047] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Lihat Leaderboard</span>
+              <ArrowRight className="size-3" />
+            </Link>
           </div>
         </div>
 
