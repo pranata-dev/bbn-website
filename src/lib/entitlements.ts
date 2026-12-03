@@ -9,6 +9,7 @@ import {
 } from "@/config/excellent"
 import {
     countFinishedAttempts,
+    matchesExcellentSyntheticEmail,
     resolveEntitlements,
     type GateableTryout,
     type SubscriptionLike,
@@ -20,6 +21,7 @@ export {
     FINISHED_SUBMISSION_STATUSES,
     canBetaAccessCourse,
     countFinishedAttempts,
+    matchesExcellentSyntheticEmail,
 } from "@/lib/entitlements-core"
 export { getExcellentBetaGrade } from "@/config/excellent"
 
@@ -63,15 +65,6 @@ export async function getExcellentCourseRow(
     return (bySlug as ExcellentCourseRow | null) ?? null
 }
 
-function matchesExcellentSyntheticEmail(email: string | null | undefined, grade: ExcellentGrade): boolean {
-    if (!email) return false
-    const normalized = email.trim().toLowerCase()
-    return (
-        normalized.startsWith(`excellent.${grade.toLowerCase()}.`) &&
-        normalized.endsWith("@beta.bbn.local")
-    )
-}
-
 export interface GetEntitlementsOptions {
     authUser?: AuthUserMetadataLike | null
 }
@@ -108,8 +101,11 @@ export async function getEntitlements(
     )
 
     const rawExcellentGrade = getExcellentBetaGrade(options?.authUser)
+    const authEmail = options?.authUser?.email ?? null
     const excellentGrade =
-        rawExcellentGrade && matchesExcellentSyntheticEmail(user?.email, rawExcellentGrade)
+        rawExcellentGrade &&
+        matchesExcellentSyntheticEmail(user?.email, rawExcellentGrade) &&
+        (!authEmail || matchesExcellentSyntheticEmail(authEmail, rawExcellentGrade))
             ? rawExcellentGrade
             : null
     const excellentConfig = excellentGrade ? getExcellentCourseByGrade(excellentGrade) : undefined

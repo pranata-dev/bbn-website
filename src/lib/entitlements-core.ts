@@ -60,6 +60,30 @@ export const FREE_SAMPLE_ATTEMPT_LIMIT = 1
 /** Default attempt cap for paid users on a real (non-practice) tryout with no `max_attempts`. */
 export const DEFAULT_PAID_TRYOUT_ATTEMPTS = 3
 
+const EXCELLENT_BETA_EMAIL_DOMAIN = "@beta.bbn.local"
+
+export function matchesExcellentSyntheticEmail(
+    email: string | null | undefined,
+    grade: ExcellentGrade
+): boolean {
+    if (!email) return false
+    const normalized = email.trim().toLowerCase()
+    if (!normalized.endsWith(EXCELLENT_BETA_EMAIL_DOMAIN)) return false
+
+    const localPart = normalized.slice(0, -EXCELLENT_BETA_EMAIL_DOMAIN.length)
+    const gradeSegment = grade.toLowerCase()
+    const dotPrefix = `excellent.${gradeSegment}.`
+    const hyphenPrefix = `excellent-${gradeSegment}-`
+
+    if (localPart.startsWith(dotPrefix)) {
+        return localPart.length > dotPrefix.length
+    }
+    if (localPart.startsWith(hyphenPrefix)) {
+        return localPart.length > hyphenPrefix.length
+    }
+    return false
+}
+
 /**
  * Pure server-side grade isolation check for Excellent Beta users.
  * Non-beta users pass through; beta users may only access content whose course_id

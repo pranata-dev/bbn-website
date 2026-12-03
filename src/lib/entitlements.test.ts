@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
     canBetaAccessCourse,
+    matchesExcellentSyntheticEmail,
     resolveEntitlements,
     trackAllows,
     countFinishedAttempts,
@@ -276,6 +277,22 @@ describe("Entitlements & RBAC Authorization Rules", () => {
             expect(canBetaAccessCourse("X", "course-x", "course-xi")).toBe(false)
             expect(canBetaAccessCourse("X", null, "course-x")).toBe(false)
             expect(canBetaAccessCourse("X", "course-x", null)).toBe(false)
+        })
+
+        it("accepts both deterministic and legacy hyphenated synthetic beta emails strictly for matching grades", () => {
+            expect(matchesExcellentSyntheticEmail("excellent.x.budi.1a2b3c4d@beta.bbn.local", "X")).toBe(true)
+            expect(matchesExcellentSyntheticEmail("excellent.xi.siti.deadbeef@beta.bbn.local", "XI")).toBe(true)
+            expect(matchesExcellentSyntheticEmail("excellent-x-9f8e7d6c@beta.bbn.local", "X")).toBe(true)
+            expect(matchesExcellentSyntheticEmail("excellent-xii-00112233@beta.bbn.local", "XII")).toBe(true)
+            expect(matchesExcellentSyntheticEmail("  EXCELLENT-XI-ABCD1234@BETA.BBN.LOCAL ", "XI")).toBe(true)
+
+            expect(matchesExcellentSyntheticEmail("excellent-x-9f8e7d6c@beta.bbn.local", "XI")).toBe(false)
+            expect(matchesExcellentSyntheticEmail("excellent.x.budi.1a2b3c4d@beta.bbn.local", "XII")).toBe(false)
+            expect(matchesExcellentSyntheticEmail("excellent.x.@beta.bbn.local", "X")).toBe(false)
+            expect(matchesExcellentSyntheticEmail("excellent-x-@beta.bbn.local", "X")).toBe(false)
+            expect(matchesExcellentSyntheticEmail("excellent-x-9f8e7d6c@gmail.com", "X")).toBe(false)
+            expect(matchesExcellentSyntheticEmail("student@university.ac.id", "X")).toBe(false)
+            expect(matchesExcellentSyntheticEmail(null, "X")).toBe(false)
         })
 
         it("blocks cross-track practice access for single-track paid subscribers while allowing free samples", () => {

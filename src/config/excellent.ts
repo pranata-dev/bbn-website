@@ -88,6 +88,7 @@ export function normalizeExcellentName(rawName: string): NormalizedExcellentName
 }
 
 export interface AuthUserMetadataLike {
+    email?: string | null
     user_metadata?: Record<string, unknown> | null
 }
 

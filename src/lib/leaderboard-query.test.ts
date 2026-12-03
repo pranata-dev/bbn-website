@@ -29,6 +29,39 @@ describe("resolveLeaderboardQuery", () => {
         expect(resolveCourseIdBySubject).not.toHaveBeenCalled()
     })
 
+    it("produces identical RPC parameters for an Excellent Beta student and an admin viewing the same grade class", async () => {
+        const studentResult = await resolveLeaderboardQuery({
+            isAdmin: false,
+            excellentGrade: "X",
+            rawCategory: null,
+            rawSubject: null,
+            rawLimit: null,
+            resolveExcellentCourseId: async () => "course-fisika-x",
+            resolveCourseIdBySubject: async () => null,
+        })
+
+        const adminResult = await resolveLeaderboardQuery({
+            isAdmin: true,
+            excellentGrade: null,
+            rawCategory: null,
+            rawSubject: "FISIKA_X",
+            rawLimit: null,
+            resolveExcellentCourseId: async () => null,
+            resolveCourseIdBySubject: async () => "course-fisika-x",
+        })
+
+        expect(studentResult).toEqual({
+            kind: "rpc",
+            params: {
+                p_is_excellent_beta: true,
+                p_course_id: "course-fisika-x",
+                p_category: null,
+                p_limit: 50,
+            },
+        })
+        expect(studentResult).toEqual(adminResult)
+    })
+
     it("returns empty without querying when an Excellent Beta grade course is not seeded", async () => {
         const result = await resolveLeaderboardQuery({
             isAdmin: false,
